@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Test the exact privileged script embedded in the workflow, without network calls.
-// Only run a trusted checkout: node:vm is a test context, NOT a security sandbox.
-// The fixed repository workflow is intentionally executable source, like this test.
+// Compare the workflow script as text and exercise the static function with a fake GitHub API.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const notify = require('../.github/scripts/security-notify.cjs');
 
 const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/security.yml'), 'utf8');
 const match = workflow.match(/^ {10}script: \|\r?\n([\s\S]+)$/m);
 assert.ok(match, 'notification script exists');
-const script = match[1].replace(/^ {12}/gm, '');
+const script = match[1].replace(/^ {12}/gm, '').replace(/\r\n/g, '\n').trim();
+const invocation = "await notify({github, context, core, results: JSON.parse(process.env.CHECK_RESULTS), testNotification: process.env.TEST_NOTIFICATION === 'true'});";
+assert.equal(script, `${notify.toString().replace(/\r\n/g, '\n')}\n${invocation}`,
+  'the tested static function is identical to the privileged workflow script');
 const marker = '<!-- morsebridge-security-monitor:v1 -->';
 const openIssue = {number: 7, body: marker, user: {type: 'Bot'}};
 const good = {cppcheck: {result: 'success'}, secrets: {result: 'success'}, tests: {result: 'success'}};
@@ -26,17 +27,16 @@ async function run(results, issues = [], options = {}) {
     };
   }
   issuesApi.listForRepo = () => {};
-  const sandbox = {
+  const dependencies = {
     context: {repo: {owner: 'owner', repo: 'repo'}, serverUrl: 'https://github.com', runId: 42,
       sha: 'current', payload: {repository: {default_branch: 'main'}}},
-    process: {env: {CHECK_RESULTS: JSON.stringify(results), TEST_NOTIFICATION: options.test ? 'true' : 'false'}},
     core: {notice: () => {}},
     github: {
       paginate: async () => issues,
       rest: {issues: issuesApi, repos: {getBranch: async () => ({data: {commit: {sha: options.stale ? 'newer' : 'current'}}})}}
     }
   };
-  await vm.runInNewContext(`(async () => {\n${script}\n})()`, sandbox);
+  await notify({...dependencies, results, testNotification: options.test === true});
   return calls;
 }
 

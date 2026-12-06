@@ -44,32 +44,19 @@ Quelle: [GitHub: Verfügbarkeit von Code Scanning](https://docs.github.com/en/co
 
 ### Einordnung des ersten CodeQL-Hinweises
 
-Am 03.10.2026 meldete CodeQL `js/code-injection` im lokalen
-`tests/security_notify_tests.cjs`. Der Test liest ausschließlich den festen Pfad
-`.github/workflows/security.yml` aus demselben Checkout und führt dessen
-Benachrichtigungs-Script absichtlich mit simulierten GitHub-Objekten aus. Es
-gibt keinen Netzwerkdienst, frei wählbaren Dateipfad oder externen Eingabewert.
-Wer diesen Repository-Code verändern kann, kann bereits den Test oder Workflow
-selbst verändern. Hier wird keine zusätzliche Vertrauensgrenze überschritten.
-Der Hinweis wird deshalb mit dieser Begründung als **Fehlalarm** eingeordnet,
-nicht durch Ausschluss des Tests oder Abschalten der Regel unterdrückt.
+Am 03.10.2026 meldete CodeQL `js/code-injection` in
+`tests/security_notify_tests.cjs`. Der Test führte damals JavaScript aus
+der Workflow-Datei desselben Checkouts mit simulierten GitHub-Objekten aus.
+Der Pfad war fest vorgegeben. Wer den Workflow ändern konnte, konnte im selben
+Checkout auch den Test ändern. Deshalb wurde der Hinweis als Fehlalarm geschlossen.
+[CodeQL-Hinweis 1](https://github.com/Auragant/Morsetaste/security/code-scanning/1)
 
-`node:vm` ist ausdrücklich **keine Sicherheits-Sandbox**. Lokale Tests nur aus
-einem vertrauenswürdigen Checkout ausführen. Der GitHub-Testjob hat keine Secrets,
-keine Issues-Schreibrechte und checkt ohne persistierte Zugangsdaten aus; der
-separate privilegierte Benachrichtigungsjob führt diesen Test nicht aus.
-Diese Einordnung gilt nicht für spätere Erweiterungen um fremde Eingaben.
-[CodeQL: Code injection](https://codeql.github.com/codeql-query-help/javascript/js-code-injection/),
-[Node.js: Grenzen von node:vm](https://nodejs.org/api/vm.html).
-
-Der neue Kompatibilitäts-Benachrichtigungstest verwendet ab 04.10.2026 eine
-statisch importierte Funktion aus `.github/scripts/compatibility-notify.cjs`.
-Er prüft ihre Übereinstimmung mit dem eingebetteten Workflow-Code und führt
-ausschließlich diese Funktion mit simulierten GitHub-Objekten aus. JavaScript
-aus der YAML-Datei wird nicht dynamisch ausgeführt. Damit wurde der zu Beginn
-gemeldete [CodeQL-Hinweis 2](https://github.com/Auragant/Morsetaste/security/code-scanning/2)
-durch eine Codeänderung behoben; keine Regel oder Prüfung wird deaktiviert.
-Der privilegierte Job benötigt weiterhin keinen Checkout.
+Beide Benachrichtigungstests importieren ihre Funktion statisch aus
+`.github/scripts/`. Sie vergleichen den eingebetteten Workflow-Code als Text
+mit der importierten Funktion und testen die Funktion mit simulierten
+GitHub-Objekten. Die privilegierten Jobs führen den eingebetteten Code ohne
+Checkout aus. Dieselbe Umstellung hatte bereits den Hinweis zum
+Kompatibilitätstest behoben. [CodeQL-Hinweis 2](https://github.com/Auragant/Morsetaste/security/code-scanning/2)
 
 ## Benachrichtigungen
 
